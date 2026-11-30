@@ -1,0 +1,18 @@
+{
+  "title": "Twinkle, Twinkle, Little Star",
+  "composer": "Traditional",
+  "difficulty": 1,
+  "tempo": 100,
+  "time": "4/4",
+  "key": "C",
+  "right": [
+    "C4/q C4 G4 G4 | A4 A4 G4/h | F4/q F4 E4 E4 | D4 D4 C4/h",
+    "G4/q G4 F4 F4 | E4 E4 D4/h | G4/q G4 F4 F4 | E4 E4 D4/h",
+    "C4/q C4 G4 G4 | A4 A4 G4/h | F4/q F4 E4 E4 | D4 D4 C4/h"
+  ],
+  "left": [
+    "C3/w | F3/h C3 | F3 C3 | G3 C3",
+    "E3/h D3 | C3 G3 | E3 D3 | C3 G3",
+    "C3/w | F3/h C3 | F3 C3 | G3 C3"
+  ]
+}

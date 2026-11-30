@@ -1,0 +1,17 @@
+{
+  "title": "Für Elise (Opening Theme)",
+  "composer": "Ludwig van Beethoven",
+  "difficulty": 3,
+  "tempo": 120,
+  "time": "3/8",
+  "key": "Am",
+  "pickup": true,
+  "right": [
+    "E5/16 D#5 | E5 D#5 E5 B4 D5 C5 | A4/8 r/16 C4 E4 A4 | B4/8 r/16 E4 G#4 B4 | C5/8 r/16 E4 E5 D#5",
+    "E5/16 D#5 E5 B4 D5 C5 | A4/8 r/16 C4 E4 A4 | B4/8 r/16 E4 C5 B4 | A4/q"
+  ],
+  "left": [
+    "r/8 | R | A2/16 E3 A3 r r/8 | E2/16 E3 G#3 r r/8 | A2/16 E3 A3 r r/8",
+    "R | A2/16 E3 A3 r r/8 | E2/16 E3 G#3 r r/8 | A2/16 E3 A3 r"
+  ]
+}

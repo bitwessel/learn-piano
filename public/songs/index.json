@@ -1,0 +1,50 @@
+[
+  {
+    "id": "c-major-warm-up",
+    "title": "C Major Warm-Up",
+    "composer": "Exercise",
+    "difficulty": 1,
+    "format": "simple",
+    "file": "songs/c-major-warm-up.json"
+  },
+  {
+    "id": "twinkle-twinkle",
+    "title": "Twinkle, Twinkle, Little Star",
+    "composer": "Traditional",
+    "difficulty": 1,
+    "format": "simple",
+    "file": "songs/twinkle-twinkle.json"
+  },
+  {
+    "id": "ode-to-joy",
+    "title": "Ode to Joy",
+    "composer": "Ludwig van Beethoven",
+    "difficulty": 2,
+    "format": "simple",
+    "file": "songs/ode-to-joy.json"
+  },
+  {
+    "id": "minuet-in-g",
+    "title": "Minuet in G",
+    "composer": "Christian Petzold",
+    "difficulty": 2,
+    "format": "simple",
+    "file": "songs/minuet-in-g.json"
+  },
+  {
+    "id": "prelude-in-c",
+    "title": "Prelude in C Major",
+    "composer": "Johann Sebastian Bach",
+    "difficulty": 3,
+    "format": "simple",
+    "file": "songs/prelude-in-c.json"
+  },
+  {
+    "id": "fur-elise",
+    "title": "Für Elise (Opening Theme)",
+    "composer": "Ludwig van Beethoven",
+    "difficulty": 3,
+    "format": "simple",
+    "file": "songs/fur-elise.json"
+  }
+]

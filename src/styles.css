@@ -1,0 +1,1876 @@
+/* ───────────────────────── Tokens ───────────────────────── */
+
+:root {
+  color-scheme: light dark;
+
+  --font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface-2: #ebeae5;
+  --border: #dfddd6;
+  --border-strong: #c8c5bc;
+  --text: #1c1b18;
+  --text-2: #5d5b54;
+  --text-3: #8a8880;
+  --ink: #1c1b18;
+  --on-ink: #ffffff;
+  --seg-active: #ffffff;
+  --focus: #1d6ae5;
+
+  /* Hands: blue = right, orange = left. Always paired with an R/L label. */
+  --right: #1d6ae5;
+  --left: #c2540a;
+  --ok: #17804a;
+  --bad: #c8372c;
+  --bad-soft: #fbeceb;
+
+  /* Fixed colours: these sit on piano keys and note bars, which look the same in both themes. */
+  --right-key: #2470e8;
+  --left-key: #d7600f;
+  --ok-key: #1f9d57;
+  --bad-key: #dc3f33;
+  --heard: #7c3aed;
+  --bad-solid: #c8372c;
+
+  --paper: #fffefb;
+  --paper-ink: #1c1b18;
+  --roll-bg: #eceae4;
+  --roll-lane: rgb(0 0 0 / 0.045);
+  --roll-line: rgb(0 0 0 / 0.1);
+  --kb-case: #1b1b1e;
+  --key-white-top: #fcfbf8;
+  --key-white-bottom: #f0eee8;
+  --key-edge: #b8b5ac;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.07), 0 1px 1px rgb(0 0 0 / 0.04);
+  --shadow-2: 0 10px 28px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.07);
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --control-h: 36px;
+  --gutter: 12px;
+  --key-h: clamp(104px, 22dvh, 190px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141416;
+    --surface: #1d1e21;
+    --surface-2: #2a2b2f;
+    --border: #323439;
+    --border-strong: #484a50;
+    --text: #eeeeeb;
+    --text-2: #a8a8a2;
+    --text-3: #7d7d78;
+    --ink: #eeeeeb;
+    --on-ink: #17171a;
+    --seg-active: #45474d;
+    --focus: #8ab8ff;
+
+    --right: #6ea8ff;
+    --left: #ff9a57;
+    --ok: #4cc27f;
+    --bad: #ff7a6e;
+    --bad-soft: #3a1f1d;
+
+    --paper: #f3f1ea;
+    --roll-bg: #18191c;
+    --roll-lane: rgb(255 255 255 / 0.035);
+    --roll-line: rgb(255 255 255 / 0.09);
+    --kb-case: #0e0e10;
+    --key-white-top: #e9e7e0;
+    --key-white-bottom: #dbd8d0;
+    --key-edge: #a09d94;
+
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 12px 32px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-h: 40px;
+  }
+}
+
+/* Phones in landscape: every vertical pixel goes to the music. */
+@media (max-height: 480px) {
+  :root {
+    --control-h: 32px;
+    --key-h: 100px;
+  }
+}
+
+/* ───────────────────────── Base ───────────────────────── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a,
+label,
+[role='slider'] {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex: none;
+  display: block;
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ───────────────────────── Controls ───────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    opacity 0.12s;
+}
+
+.btn:hover {
+  background: var(--surface-2);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn--primary,
+.btn--toggle[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.btn--primary:hover,
+.btn--toggle[aria-pressed='true']:hover {
+  background: var(--ink);
+  opacity: 0.86;
+}
+
+.btn--danger {
+  border-color: var(--bad-solid);
+  background: var(--bad-solid);
+  color: #fff;
+}
+
+.btn--danger:hover {
+  background: var(--bad-solid);
+  opacity: 0.88;
+}
+
+.btn--small {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.btn--toggle {
+  padding: 0 12px;
+}
+
+.btn--play {
+  /* Same width for "Play" and "Pause", so nothing moves when toggling. */
+  min-width: 94px;
+  padding: 0 14px 0 12px;
+}
+
+.btn--play.is-busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.btn__icon {
+  display: grid;
+}
+
+.icon-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.icon-btn:hover {
+  background: var(--surface-2);
+}
+
+.icon-btn--outline {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.icon-btn--small {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-2);
+}
+
+.segmented {
+  display: inline-flex;
+  height: var(--control-h);
+  padding: 3px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.segmented__option {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+
+.segmented__option:hover {
+  color: var(--text);
+}
+
+.segmented__option[aria-checked='true'] {
+  background: var(--seg-active);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+.segmented--hands [data-value='left']::before,
+.segmented--hands [data-value='right']::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--left);
+}
+
+.segmented--hands [data-value='right']::before {
+  background: var(--right);
+}
+
+/* ───────────────────────── Library ───────────────────────── */
+
+.library {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: clamp(28px, 7vw, 72px) clamp(16px, 4vw, 32px) 72px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  flex: none;
+  display: block;
+}
+
+.brand__name {
+  font-size: clamp(26px, 4.2vw, 34px);
+  font-weight: 720;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.library__pitch {
+  max-width: 44ch;
+  margin-top: 14px;
+  color: var(--text-2);
+  font-size: clamp(16px, 2vw, 18px);
+  text-wrap: balance;
+}
+
+.library__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 24px;
+}
+
+.library__drop-hint {
+  color: var(--text-3);
+  font-size: 13.5px;
+}
+
+/* Dragging files in is a desktop gesture. */
+@media (hover: none) {
+  .library__drop-hint {
+    display: none;
+  }
+}
+
+.library__alerts {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.library__alerts:empty {
+  display: none;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 640px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+  border-radius: var(--r-md);
+  background: var(--bad-soft);
+  font-size: 14px;
+}
+
+.alert > .icon {
+  margin-top: 1px;
+  color: var(--bad);
+}
+
+.alert__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.alert .icon-btn {
+  margin: -4px -2px -4px 0;
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: clamp(32px, 6vw, 48px) 0 14px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.section-title__count {
+  color: var(--text-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.song-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 158px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+@media (hover: hover) {
+  .song-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-1);
+    transform: translateY(-1px);
+  }
+
+  .song-card__remove:hover {
+    color: var(--bad);
+  }
+}
+
+.song-card:has(.song-card__link:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.song-card.is-new {
+  animation: card-new 1.6s ease-out;
+}
+
+@keyframes card-new {
+  0%,
+  40% {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
+  }
+}
+
+.song-card__title {
+  padding-right: 4px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.song-card:has(.song-card__remove) .song-card__title {
+  padding-right: 30px;
+}
+
+.song-card__link {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+/* The whole card is the link target; other controls sit above it. */
+.song-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.song-card__composer {
+  min-height: 1.45em;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.song-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.difficulty__dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.difficulty__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.difficulty[data-level='1'] i:nth-child(-n + 1),
+.difficulty[data-level='2'] i:nth-child(-n + 2),
+.difficulty[data-level='3'] i {
+  background: var(--text);
+}
+
+.tag {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11.5px;
+}
+
+.meter {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+  transform-origin: left;
+}
+
+.song-card__facts {
+  margin-top: 9px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-card__remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  color: var(--text-3);
+}
+
+.song-card__confirm {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.song-card__confirm span {
+  flex: 1 1 100%;
+}
+
+.song-card--skeleton {
+  justify-content: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.song-card--skeleton span {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.song-card--skeleton span:nth-child(1) {
+  width: 62%;
+  height: 16px;
+}
+
+.song-card--skeleton span:nth-child(2) {
+  width: 40%;
+}
+
+.song-card--skeleton span:nth-child(3) {
+  margin-top: auto;
+  height: 4px;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 48px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.empty strong {
+  color: var(--text);
+  font-size: 16px;
+}
+
+.empty .btn {
+  margin-top: 10px;
+}
+
+.dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(3px);
+  /* The window handles the drop; this layer must not swallow drag events of its own. */
+  pointer-events: none;
+}
+
+.dropzone__panel {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(420px, 100%);
+  padding: 40px 24px;
+  border: 2px dashed var(--text-3);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.dropzone__panel strong {
+  margin-top: 6px;
+  color: var(--text);
+  font-size: 18px;
+}
+
+/* ───────────────────────── Practice: frame ───────────────────────── */
+
+.practice {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px var(--gutter);
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-left: max(var(--gutter), env(safe-area-inset-left));
+  padding-right: max(var(--gutter), env(safe-area-inset-right));
+}
+
+.topbar__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar__title,
+.topbar__composer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar__title {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.topbar__composer {
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.topbar__composer:empty {
+  display: none;
+}
+
+.topbar__end,
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 520;
+  white-space: nowrap;
+}
+
+button.chip:not(:disabled) {
+  cursor: pointer;
+}
+
+button.chip:not(:disabled):hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.chip__icon {
+  display: grid;
+}
+
+.chip__label {
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip[data-state='on'],
+.chip[data-state='connected'] {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.chip[data-state='on'] .chip__icon,
+.chip[data-state='connected'] .chip__icon {
+  color: var(--ok);
+}
+
+.chip[data-state='unsupported'],
+.chip[data-state='none'] {
+  color: var(--text-3);
+}
+
+.meter-mini {
+  display: none;
+  width: 30px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.chip[data-state='on'] .meter-mini {
+  display: block;
+}
+
+.meter-mini__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 90ms linear;
+}
+
+.popover-anchor {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 16px;
+  width: min(320px, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100dvh - 64px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.popover__label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.popover .segmented {
+  display: flex;
+}
+
+.popover__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.popover__question {
+  flex: 1 1 100%;
+  font-size: 13.5px;
+}
+
+.popover__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+}
+
+.switch__text {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  font-size: 14px;
+  font-weight: 520;
+}
+
+.switch__text small {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.switch__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch__track {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--border-strong);
+  transition: background-color 0.15s;
+}
+
+.switch__track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: transform 0.15s;
+}
+
+.switch__input:checked + .switch__track {
+  background: var(--ink);
+}
+
+.switch__input:checked + .switch__track::after {
+  transform: translateX(16px);
+}
+
+.switch__input:focus-visible + .switch__track {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ───────────────────────── Practice: controls ───────────────────────── */
+
+.practice__controls {
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+  padding-left: max(0px, env(safe-area-inset-left));
+  padding-right: max(0px, env(safe-area-inset-right));
+}
+
+/* Still a grid row while the song loads, just without its frame. */
+.practice__controls:empty {
+  border: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px var(--gutter) 6px;
+}
+
+.toolbar__group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: opacity 0.12s;
+}
+
+.speed.is-idle {
+  opacity: 0.55;
+}
+
+.speed.is-idle:hover,
+.speed.is-idle:focus-within {
+  opacity: 1;
+}
+
+.speed__range {
+  width: 92px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.speed__value {
+  min-width: 4.2ch;
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.loop__fields {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.loop__input {
+  width: 50px;
+  height: var(--control-h);
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.loop__input::-webkit-inner-spin-button,
+.loop__input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.loop__input[aria-invalid='true'] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 1px var(--bad);
+}
+
+/* A bubble under the fields: an inline message would re-wrap the toolbar while typing. */
+.loop__error {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--border));
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  color: var(--bad);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.loop__error:empty {
+  display: none;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 0 var(--gutter) 6px;
+}
+
+.progress__bar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 80px;
+  height: 22px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.progress__track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progress__bar:hover .progress__track {
+  background: var(--border);
+}
+
+.progress__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.12s ease-out;
+}
+
+/* Loop range: hatched, so it reads as a region even where the fill covers it. */
+.progress__loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--text-3) 75%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+  box-shadow:
+    inset 2px 0 0 var(--text-2),
+    inset -2px 0 0 var(--text-2);
+}
+
+.stats {
+  display: flex;
+  gap: 16px;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stat b {
+  display: inline-block;
+  margin-left: 5px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Reserved widths: the numbers change constantly and must not push anything around. */
+.stat:nth-child(1) b,
+.stat:nth-child(2) b {
+  min-width: 7ch;
+}
+
+.stat:nth-child(3) b,
+.stat:nth-child(4) b {
+  min-width: 4ch;
+}
+
+/* ───────────────────────── Practice: stage ───────────────────────── */
+
+.stage {
+  position: relative;
+  min-height: 0;
+  background: var(--roll-bg);
+  overflow: hidden;
+}
+
+.sheet,
+.roll {
+  position: absolute;
+  inset: 0;
+}
+
+/* Hidden views keep their size so the sheet can render while the roll is showing. */
+.stage[data-view='roll'] .sheet,
+.stage[data-view='sheet'] .roll {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* As an inline element the drawing would leave a few pixels for text descenders below it: a needless scrollbar. */
+.sheet-host svg {
+  display: block;
+}
+
+/* Notation is drawn in dark ink, so the paper stays light in both themes. */
+.sheet {
+  background: var(--paper);
+  color: var(--paper-ink);
+  color-scheme: light;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.roll__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.roll__legend {
+  position: absolute;
+  top: 10px;
+  left: var(--gutter);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hand-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 520;
+}
+
+.hand-tag b {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--right-key);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.hand-tag[data-hand='L'] b {
+  background: var(--left-key);
+}
+
+.stage__message {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.stage__message--error p {
+  max-width: 44ch;
+  color: var(--text);
+}
+
+.stage__loading {
+  position: absolute;
+  top: 10px;
+  right: var(--gutter);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+.stage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.overlays {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+/* Keep clear of where the music is: the roll's notes arrive at the bottom, the sheet starts at the top. */
+.stage[data-view='roll'] .overlays {
+  top: 12px;
+}
+
+.stage[data-view='sheet'] .overlays {
+  bottom: 12px;
+  flex-direction: column-reverse;
+}
+
+.card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  max-width: min(600px, 100%);
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  font-size: 13.5px;
+  pointer-events: auto;
+  animation: card-in 0.2s ease-out;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.card__text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+/* When the card wraps, the dismiss button stays in the corner. */
+.card > .icon-btn:last-child {
+  margin-left: auto;
+}
+
+.card--result .card__text {
+  flex: 1 1 auto;
+  display: grid;
+  margin-right: 10px;
+}
+
+.card--compact .card__text,
+.card--row .card__text {
+  flex-basis: auto;
+}
+
+.card--row {
+  flex-wrap: nowrap;
+}
+
+.card--compact {
+  padding-right: 16px;
+}
+
+.card__title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.card__badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+  color: var(--ok);
+}
+
+.card--error {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
+}
+
+.card--error > .icon {
+  margin-top: 5px;
+  color: var(--bad);
+}
+
+.card--error .card__text {
+  padding: 4px 0;
+}
+
+/* ───────────────────────── Keyboard ───────────────────────── */
+
+.practice__keyboard {
+  background: var(--kb-case);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.practice__keyboard:empty {
+  display: none;
+}
+
+.kb {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Scroll handle: the keys themselves are for playing, so dragging them must not scroll. */
+.kb__bar {
+  display: none;
+  position: relative;
+  height: 20px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.kb.is-scrollable .kb__bar {
+  display: block;
+}
+
+.kb__bar::before {
+  content: '';
+  position: absolute;
+  inset: 8px 0;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.kb__thumb {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.62);
+  will-change: transform;
+}
+
+.kb__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.kb__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.kb__track {
+  position: relative;
+  height: var(--key-h);
+  margin-inline: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.key {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: clamp(9px, calc(var(--white-w, 30px) * 0.36), 12px);
+  line-height: 1;
+}
+
+.key--white {
+  z-index: 1;
+  height: 100%;
+  padding-bottom: 7px;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(var(--key-white-top) 60%, var(--key-white-bottom));
+  box-shadow:
+    inset -1px 0 0 var(--key-edge),
+    inset 0 -4px 0 rgb(0 0 0 / 0.07);
+  color: #8a8880;
+}
+
+.key--black {
+  z-index: 2;
+  height: 63%;
+  padding-bottom: 6px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(#3b3b40, #18181b 80%);
+  box-shadow:
+    inset 0 -5px 0 rgb(255 255 255 / 0.09),
+    inset 1px 0 0 rgb(255 255 255 / 0.06),
+    inset -1px 0 0 rgb(255 255 255 / 0.06),
+    0 2px 3px rgb(0 0 0 / 0.45);
+  color: #9a9a9f;
+  font-size: clamp(8px, calc(var(--white-w, 30px) * 0.3), 10px);
+}
+
+.key.is-down {
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.28);
+}
+
+.key--white.is-down {
+  background: #c9c6bc;
+}
+
+.key--black.is-down {
+  background: #55555c;
+}
+
+/* Next keys and (listen mode) sounding keys take the colour of their hand. */
+.key[data-next='R'],
+.key[data-sound='R'] {
+  background: var(--right-key);
+  color: #fff;
+}
+
+.key[data-next='L'],
+.key[data-sound='L'] {
+  background: var(--left-key);
+  color: #fff;
+}
+
+.key[data-next].is-down,
+.key[data-sound] {
+  filter: brightness(0.86);
+}
+
+.key__label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+  pointer-events: none;
+}
+
+.key__hand {
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 0.92em;
+  font-weight: 750;
+}
+
+.key__hand:empty {
+  display: none;
+}
+
+.key[data-next='R'] .key__hand,
+.key[data-sound='R'] .key__hand {
+  color: var(--right-key);
+}
+
+.key[data-next='L'] .key__hand,
+.key[data-sound='L'] .key__hand {
+  color: var(--left-key);
+}
+
+/* Computer-keyboard letters: only useful with a physical keyboard and when the keys are wide enough. */
+.key__hint {
+  display: none;
+  position: absolute;
+  top: 67%;
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.key--black .key__hint {
+  top: 8px;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-height: 600px) {
+  .kb.is-roomy .key__hint {
+    display: block;
+  }
+}
+
+.key[data-next] .key__hint,
+.key[data-sound] .key__hint {
+  opacity: 0.85;
+}
+
+/* Feedback flash: an overlay, so it works on top of any key state. ✓/× keep it readable without colour. */
+.key::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  padding-top: 8px;
+  border-radius: inherit;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.key.is-hit::before {
+  content: '✓';
+  background: var(--ok-key);
+  opacity: 1;
+}
+
+.key.is-wrong::before {
+  content: '×';
+  background: var(--bad-key);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .key.is-hit::before,
+  .key.is-wrong::before {
+    animation: key-flash 0.48s ease-out forwards;
+  }
+}
+
+@keyframes key-flash {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/*
+ * What the microphone hears: a dot in the upper part of the key, clear of the labels.
+ * On white keys that area is partly covered by black keys, so the dot is centred on
+ * the strip that stays visible (which differs per note of the octave).
+ */
+.key.is-heard::after {
+  content: '';
+  position: absolute;
+  top: 34%;
+  left: calc(var(--strip, 0.5) * 100%);
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--heard);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85);
+  pointer-events: none;
+}
+
+.key[data-pc='0'],
+.key[data-pc='5'] {
+  --strip: 0.3;
+}
+
+.key[data-pc='4'],
+.key[data-pc='11'] {
+  --strip: 0.7;
+}
+
+.key[data-pc='7'] {
+  --strip: 0.44;
+}
+
+.key[data-pc='9'] {
+  --strip: 0.56;
+}
+
+/* ───────────────────────── Responsive ───────────────────────── */
+
+@media (max-width: 720px) {
+  .stat--wide {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  /* Status chips shrink to their icon; the state stays in the icon shape and the accessible name. */
+  .chip {
+    padding: 0 8px;
+  }
+
+  .chip__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .chip[data-state='connected']::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--bg);
+    border-radius: 50%;
+    background: var(--ok);
+  }
+
+  .chip[data-state='none'] .chip__icon,
+  .chip[data-state='unsupported'] .chip__icon,
+  .chip[data-state='unavailable'] .chip__icon {
+    opacity: 0.55;
+  }
+
+  /* The stage is small here: the music sits at the top, which leaves the room below it to the cards. */
+  .sheet {
+    --sheet-align: flex-start;
+  }
+
+  .card {
+    padding: 8px 8px 8px 12px;
+    font-size: 13px;
+  }
+
+  .card--input .card__more {
+    display: none;
+  }
+
+  /* Without its label a MIDI icon that can never work only looks broken (iPhone, Safari). */
+  .chip--midi[data-state='unsupported'] {
+    display: none;
+  }
+
+  .progress {
+    flex-wrap: wrap;
+  }
+
+  .progress__bar {
+    flex-basis: 100%;
+  }
+
+  .stats {
+    flex: 1;
+    justify-content: space-between;
+    padding-bottom: 2px;
+  }
+
+  .speed {
+    flex: 1;
+  }
+
+  .speed__range {
+    flex: 1;
+    min-width: 60px;
+  }
+
+  /* Rows: transport + mode · hands + view · speed + loop. */
+  .view-toggle {
+    order: 1;
+  }
+
+  .toolbar__speed {
+    order: 2;
+  }
+
+  .toolbar__loop {
+    order: 3;
+  }
+
+  .loop__word {
+    display: none;
+  }
+}
+
+@media (max-height: 480px) {
+  .topbar {
+    min-height: 40px;
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: 4px;
+  }
+
+  .topbar__heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .toolbar {
+    padding-top: 5px;
+    padding-bottom: 3px;
+  }
+
+  .progress {
+    padding-bottom: 2px;
+  }
+
+  .speed__label {
+    display: none;
+  }
+
+  .segmented__option {
+    padding: 0 10px;
+  }
+
+  .roll__legend {
+    top: 6px;
+  }
+
+  .key__label {
+    gap: 2px;
+  }
+
+  .key--white {
+    padding-bottom: 5px;
+  }
+
+  .btn--play {
+    min-width: 0;
+    padding: 0 12px;
+  }
+
+  .btn--play .btn__label,
+  .loop__word {
+    display: none;
+  }
+
+  .speed__range {
+    width: 72px;
+  }
+
+  .loop__input {
+    width: 44px;
+  }
+
+  /* Cards float over a stage that is barely taller than one system. */
+  .card {
+    padding: 6px 8px 6px 12px;
+    font-size: 13px;
+  }
+
+  .card--input .card__more {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* A frozen spinner would look broken; a slow pulse still says "working". */
+  .spinner {
+    animation: pulse 1.6s ease-in-out infinite !important;
+  }
+}

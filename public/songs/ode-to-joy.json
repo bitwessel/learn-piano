@@ -1,0 +1,20 @@
+{
+  "title": "Ode to Joy",
+  "composer": "Ludwig van Beethoven",
+  "difficulty": 2,
+  "tempo": 100,
+  "time": "4/4",
+  "key": "C",
+  "right": [
+    "E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4/q. D4/8 D4/h",
+    "E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4/q. C4/8 C4/h",
+    "D4/q D4 E4 C4 | D4 E4/8 F4 E4/q C4 | D4 E4/8 F4 E4/q D4 | C4 D4 G3/h",
+    "E4/q E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4/q. C4/8 C4/h"
+  ],
+  "left": [
+    "[C3 G3]/w | [C3 G3]/h [B2 G3] | [C3 G3]/w | [C3 G3]/h [B2 G3]",
+    "[C3 G3]/w | [C3 G3]/h [B2 G3] | [C3 G3]/w | [B2 G3]/h [C3 G3]",
+    "[B2 G3]/h [C3 G3] | [B2 G3] [C3 G3] | [B2 G3] [E3 G#3] | A2/q D3 G2/h",
+    "[C3 G3]/w | [C3 G3]/h [B2 G3] | [C3 G3]/w | [B2 G3]/h [C3 G3]"
+  ]
+}

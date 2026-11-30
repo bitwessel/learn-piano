@@ -1,0 +1,21 @@
+{
+  "title": "C Major Warm-Up",
+  "composer": "Exercise",
+  "difficulty": 1,
+  "tempo": 80,
+  "time": "4/4",
+  "key": "C",
+  "comment": "Five-finger pattern for each hand alone, then together, then the C major scale with standard fingering.",
+  "right": [
+    "C4/q:1 D4:2 E4:3 F4:4 | G4:5 F4:4 E4:3 D4:2 | C4/w:1 | R",
+    "C4/q:1 D4:2 E4:3 F4:4 | G4:5 F4:4 E4:3 D4:2",
+    "C4/q:1 D4:2 E4:3 F4:1 | G4:2 A4:3 B4:4 C5:5 | C5:5 B4:4 A4:3 G4:2 | F4:1 E4:3 D4:2 C4:1",
+    "[C4 E4 G4]/w:135"
+  ],
+  "left": [
+    "R | R | C3/q:5 D3:4 E3:3 F3:2 | G3:1 F3:2 E3:3 D3:4",
+    "C3/q:5 D3:4 E3:3 F3:2 | G3:1 F3:2 E3:3 D3:4",
+    "C3/q:5 D3:4 E3:3 F3:2 | G3:1 A3:3 B3:2 C4:1 | C4:1 B3:2 A3:3 G3:1 | F3:2 E3:3 D3:4 C3:5",
+    "[C3 G3]/w:51"
+  ]
+}

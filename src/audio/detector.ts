@@ -17,7 +17,9 @@
  *     splashes energy across the neighbouring bins; a partial that merely
  *     swells back (beating strings do that, by 10 dB and more) does not, and
  *     is then held to a stricter test: louder than anything heard at that
- *     frequency during the last 1–1.5 s.
+ *     frequency during the last 1–1.5 s. (A key struck again more softly
+ *     than a moment ago fails that test by nature; see `evaluate` and
+ *     `ownEvidence` for what vouches for it instead.)
  *  4. A key is *struck* when the risen peaks include a pattern of its partials
  *     (stiff-string positions, register-dependent windows, tuning offset
  *     followed automatically) that only this key explains — see `struck`.
@@ -109,7 +111,6 @@ const DEFAULTS: DetectorOptions = {
   lowBand: true,
 };
 
-const OFF: string = (globalThis as any).process?.env?.OFF ?? ''; // TEMP-TOGGLE
 const LOWEST_MIDI = 21;
 const HIGHEST_MIDI = 108;
 const HOP_SECONDS = 0.0213;
@@ -812,9 +813,9 @@ export class NoteDetector {
     // what was left of the earlier tone, yet stays below what the long memory holds, and the faint
     // splash of a soft strike does not always lift the floor around it. A strike is one event,
     // though: when the 2nd or 3rd partial passed the strict test in this very frame, a fundamental
-    // that rose along with it — by clearly more than `riseDb`, short of what beating does on its
-    // own — belongs to the same strike.
-    if (!OFF.includes('2') && soft && (ev.fresh & 0b110) !== 0) {
+    // that rose along with it belongs to the same strike. It has to rise by clearly more than
+    // `riseDb` for that: a ringing tail in noise must not ride on a chance splash next to it.
+    if (soft && (ev.fresh & 0b110) !== 0) {
       ev.fresh |= 1;
       if (ev.f1Db > ev.freshDb) ev.freshDb = ev.f1Db;
       if (ev.f1Db > ev.lowDb) ev.lowDb = ev.f1Db;
@@ -890,7 +891,7 @@ export class NoteDetector {
     // Struck again more softly than a moment ago, the key's strong partials still ring from the
     // earlier strike and hardly rise; the faster-decaying upper ones do. Two of those that only
     // this key has then testify instead (one alone may be another key's near miss).
-    return !OFF.includes('3') && (mine & present) !== 0 && popcount(own & view.usable & ~view.strong & fresh) >= 2 ? 2 : 0;
+    return (mine & present) !== 0 && popcount(own & view.usable & ~view.strong & fresh) >= 2 ? 2 : 0;
   }
 
   /** The partials that count as this note's own in this frame (bit k-1). */
@@ -1197,7 +1198,7 @@ export class NoteDetector {
       if (a.latched || a.objected || !a.sounds || fr.time <= a.vetoedUntil) continue;
       // A note without partials of its own is accepted along with the notes that cover it anyway
       // (see `ownEvidence`): when its own earlier, louder strike still rings, nothing of it can rise.
-      if (a.tries < 1 && !(!OFF.includes('4')) || a.tries < 1 && !a.views.every((v, i) => (a.own[i] & v.usable & v.strong) === 0)) continue;
+      if (a.tries < 1 && !a.views.every((v, i) => (a.own[i] & v.usable & v.strong) === 0)) continue;
       if (this.armed.every((b) => b === a || b.latched)) this.latch(a, fr, false);
     }
   }

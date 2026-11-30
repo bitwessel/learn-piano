@@ -88,7 +88,8 @@ export function mountLibrary(root: HTMLElement): Screen {
   const fileInput = h('input', {
     type: 'file',
     class: 'sr-only',
-    accept: EXTENSIONS.join(','),
+    // No `accept` filter: iOS has no type for .musicxml/.mxl and greys those
+    // files out in its picker. importFile() rejects unsupported files anyway.
     multiple: true,
     tabindex: -1,
     'aria-hidden': 'true',

@@ -55,6 +55,57 @@ describe('KeySource matching', () => {
     expect(log.filter(([e]) => e === 'hit')).toHaveLength(4);
   });
 
+  it('with octaves, counts a key an octave above or below for the expected note', () => {
+    const source = new KeySource('midi');
+    const log = record(source);
+    source.octaves = true;
+    source.arm([60]);
+    source.noteOn(48);
+    expect(log).toEqual([
+      ['hit', { midi: 60 }],
+      ['complete', {}],
+    ]);
+    source.noteOff(48);
+
+    log.length = 0;
+    source.arm([36, 64, 67]);
+    source.noteOn(48); // bass an octave up
+    source.noteOn(76); // middle note an octave up
+    source.noteOn(67);
+    expect(log).toEqual([
+      ['hit', { midi: 36 }],
+      ['hit', { midi: 64 }],
+      ['hit', { midi: 67 }],
+      ['complete', {}],
+    ]);
+  });
+
+  it('with octaves, still rejects other keys and needs the octave key held for a chord', () => {
+    const source = new KeySource('midi');
+    const log = record(source);
+    source.octaves = true;
+    source.arm([60, 64]);
+    source.noteOn(61);
+    source.noteOn(84); // two octaves away
+    source.noteOn(72);
+    source.noteOff(72);
+    source.noteOn(64);
+    expect(log).toEqual([
+      ['wrong', { midi: 61 }],
+      ['wrong', { midi: 84 }],
+      ['hit', { midi: 60 }],
+      ['hit', { midi: 64 }],
+    ]);
+  });
+
+  it('without octaves, a key an octave away is wrong', () => {
+    const source = new KeySource('midi');
+    const log = record(source);
+    source.arm([60]);
+    source.noteOn(72);
+    expect(log).toEqual([['wrong', { midi: 72 }]]);
+  });
+
   it('accepts a chord rolled in any order', () => {
     const source = new KeySource('midi');
     const log = record(source);

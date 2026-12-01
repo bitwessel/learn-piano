@@ -5,7 +5,7 @@
  * arming the steps like the practice session does.
  */
 import { NoteDetector, type DetectorOptions, type DetectorTrace } from '../../src/audio/detector';
-import { addRoom, addRoomNoise, dbToGain, highPass, makeRng, mixInto, scale, type Rng } from './dsp';
+import { addRoom, addRoomNoise, compress, dbToGain, highPass, makeRng, mixInto, peaking, scale, type Rng } from './dsp';
 
 export interface Strike {
   time: number;
@@ -44,15 +44,21 @@ export interface MicModel {
   /** Room noise RMS in dBFS, added after the gain. */
   noiseDb?: number;
   room?: { rt60: number; wet: number };
+  /** Loudspeaker resonances (small keyboard speakers): peaking boosts. */
+  speaker?: { hz: number; q: number; gainDb: number }[];
+  /** Automatic level control of the phone (see `compress`). */
+  agc?: { thresholdDb: number; ratio: number; attack?: number; release?: number };
   seed?: number;
 }
 
 export function applyMic(x: Float32Array, sampleRate: number, mic: MicModel = {}): Float32Array {
   const rng: Rng = makeRng(mic.seed ?? 1);
+  for (const s of mic.speaker ?? []) peaking(x, sampleRate, s.hz, s.q, s.gainDb);
   if (mic.room) addRoom(x, sampleRate, mic.room.rt60, mic.room.wet, rng);
   if (mic.highPassHz) highPass(x, sampleRate, mic.highPassHz);
   if (mic.gainDb) scale(x, dbToGain(mic.gainDb));
   if (mic.noiseDb !== undefined) addRoomNoise(x, dbToGain(mic.noiseDb), rng);
+  if (mic.agc) compress(x, sampleRate, mic.agc.thresholdDb, mic.agc.ratio, mic.agc.attack, mic.agc.release);
   return x;
 }
 

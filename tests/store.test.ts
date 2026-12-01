@@ -12,6 +12,8 @@ const DEFAULTS: Settings = {
   micEnabled: false,
   midiSound: true,
   showNoteNames: true,
+  octaveTolerance: true,
+  micSensitivity: 'normal',
 };
 
 class FakeStorage {

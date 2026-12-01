@@ -30,7 +30,13 @@
  *  6. One strike serves one arm() round: afterwards that key (and keys whose
  *     fundamental is one of its harmonics) is blocked for as long as the
  *     strike can still look new in the analysis window.
- *  7. Chords get a second chance: a note that stayed unverified in a strike
+ *  7. A second, independent test (`presence`): a note that was not sounding
+ *     a moment ago and now sounds clearly and steadily — with partials of its
+ *     own, starting together with a strike, nothing unexplained sounding and
+ *     no lower key to account for it — is accepted too. Phones level their
+ *     input and flatten the attack of the quieter notes of a chord, which the
+ *     strike test needs; their presence survives.
+ *  8. Chords (and, with `lenientSingles`, single notes) get a second chance: a note that stayed unverified in a strike
  *     that verified most of the chord and contained nothing unexpected is
  *     judged more gently on the next strike (see LENIENT_RANGE_DB), so a
  *     correctly played step cannot stay stuck.
@@ -39,6 +45,7 @@
  * harmonic of another expected, lower note (octave doublings and the like) is
  * accepted together with the lower one.
  */
+import type { MicSensitivity } from '../types';
 import { RealFFT, hannWindow } from './fft';
 
 export interface DetectorResult {
@@ -78,6 +85,25 @@ export interface DetectorOptions {
   releaseFrames: number;
   /** Use the double-length window for keys below middle C (better resolution among ringing notes; costs CPU). */
   lowBand: boolean;
+  /** The low partials of a struck key lie within this range of the loudest partial that rose at the time. */
+  struckRangeDb: number;
+  /** Give single notes the second chance chords get (see LENIENT_RANGE_DB), not only chords. */
+  lenientSingles: boolean;
+  /**
+   * Second way to recognise a note, besides the strike test: it was not sounding a moment ago and
+   * now sounds clearly and steadily, with partials of its own and no lower key to explain it. It
+   * catches notes whose attack the phone's automatic level control has flattened (the quieter
+   * notes of a chord, mostly).
+   */
+  presence: boolean;
+  /** …it must have grown this much above anything heard at its pitch since shortly before arm()… */
+  presenceRiseDb: number;
+  /** …lie within this range of the loudest peak in the frame… */
+  presenceRangeDb: number;
+  /** …and keep doing so for this many frames. */
+  presenceFrames: number;
+  /** Also accept each expected note an octave higher or lower (instruments with fewer keys). */
+  octaves: boolean;
   /** Per-frame diagnostics of the armed notes (tests/tuning only). */
   trace?: (t: DetectorTrace) => void;
 }
@@ -109,6 +135,30 @@ const DEFAULTS: DetectorOptions = {
   subharmonicRangeDb: 20,
   releaseFrames: 4,
   lowBand: true,
+  octaves: false,
+  struckRangeDb: 18,
+  lenientSingles: true,
+  presence: true,
+  presenceRiseDb: 12,
+  presenceRangeDb: 22,
+  presenceFrames: 4,
+};
+
+/** How readily a strike is believed, for the player to choose (DEFAULTS are 'normal'). */
+export type Sensitivity = MicSensitivity;
+
+/**
+ * Measured on the evaluation suite (tests/detector.sweep.test.ts, `SWEEP_OPTS`). 'high' hears
+ * clearly more chords through a phone and a keyboard's speakers, more repeated notes (under the
+ * pedal especially) and more quiet or distant playing, at
+ * the price of an occasional early completion of a rolled chord and, rarely, a chord accepted
+ * without its root. 'very-high' hears more again, but now and then takes a ringing note for a new
+ * strike. 'normal' is what the CI evaluation gates hold the detector to.
+ */
+export const SENSITIVITY: Record<Sensitivity, Partial<DetectorOptions>> = {
+  normal: { riseDb: 6, prominenceDb: 13, struckRangeDb: 18, presenceRiseDb: 12, presenceRangeDb: 22, presenceFrames: 4 },
+  high: { riseDb: 5, prominenceDb: 13, struckRangeDb: 18, presenceRiseDb: 10, presenceRangeDb: 26, presenceFrames: 3 },
+  'very-high': { riseDb: 4, prominenceDb: 11, struckRangeDb: 22, presenceRiseDb: 8, presenceRangeDb: 30, presenceFrames: 3 },
 };
 
 const LOWEST_MIDI = 21;
@@ -149,10 +199,9 @@ const SOLO_EXTRA_DB = 4;
 /** …for this many frames in a row without sagging: a tone outlasts the window, the knock of a key or hammer does not. */
 const SOLO_FRAMES = 4;
 const SOLO_SAG_DB = 6;
-/** The low partials of a struck key lie within this range of the loudest partial that rose at the time. */
-const STRUCK_RANGE_DB = 18;
 /**
- * Progressive leniency (chords only). When a strike verified at least half of the armed notes,
+ * Progressive leniency (chords; single notes too with `lenientSingles`). When a strike verified at
+ * least half of the armed notes (or a single note's strike was heard but not believed),
  * contained no tone that the armed notes cannot explain and drew no lower-key objection against a
  * note, yet left that note unverified, the next strike is judged more gently for that note: a
  * wider level range, no demand for partials of its own, and — if all others are in — its
@@ -176,6 +225,24 @@ const LOWER_STIR_RANGE_DB = 12;
 const STAND_OUT_DB = 8;
 /** A lower key's partials count against the target even if they rise a little less than the target's must. */
 const VETO_RISE_MARGIN_DB = 2;
+/** Presence test (see `DetectorOptions.presence`): a key struck for an earlier round is left to the strike test this long… */
+const PRESENCE_HOLDOFF_SECONDS = 1.2;
+/** …the frames this close before a run may belong to its onset and do not count as "before"… */
+const PRESENCE_ONSET_FRAMES = 2;
+/** …nothing within this range of the loudest peak may be unexplained (see `cluttered`), counting keys
+ *  struck for earlier rounds as explained for this long… */
+const PRESENCE_CLUTTER_DB = 15;
+const PRESENCE_RING_SECONDS = 2.5;
+/** …a run must start while something louder than this much below the loudest peak has just risen… */
+const PRESENCE_ONSET_RANGE_DB = 20;
+/** …below this fundamental the strongest of the first six partials sets the level… */
+const PRESENCE_BASS_HZ = 300;
+/** …the fundamental must be this close to pitch… */
+const PRESENCE_CENTS = 25;
+/** …and must not sag by more than this while the run lasts (a knock dies away, a tone does not)… */
+const PRESENCE_SAG_DB = 6;
+/** …and a lower key within this range of its level that has it among its partials speaks against it. */
+const PRESENCE_LOWER_RANGE_DB = 15;
 /** Below this key the partial-pattern rule may stand in for a weak fundamental. */
 const PATTERN_RULE_BELOW = 60;
 /** Below this key microphones lose partials 1–2 as well. */
@@ -285,6 +352,8 @@ interface NoteView {
 
 interface ArmedNote {
   midi: number;
+  /** The expected note this one stands for (differs from `midi` in an octave-shifted round). */
+  expected: number;
   views: NoteView[];
   /** Per view: partials (bit k-1) that no other armed note can produce. */
   own: number[];
@@ -324,6 +393,30 @@ interface ArmedNote {
   vetoedUntil: number;
   latched: boolean;
   silent: number;
+  /** Presence test (see `presence`): frames in a row the note sounded, its loudest level in them, the
+   *  loudest it was heard at before that run, and whether there was a frame before the run at all. */
+  presRun: number;
+  presPeak: number;
+  presBefore: number;
+  presSeen: boolean;
+  /** Levels of the latest frames before the run, not yet in `presBefore`: they may be its onset. */
+  presPend: number[];
+}
+
+/**
+ * One way of playing the expected notes, matched on its own: the notes as written, or (with
+ * `octaves`) the whole step or a single note of it an octave up or down. The first round that
+ * completes completes the step.
+ */
+interface Round {
+  armed: ArmedNote[];
+  /** The strike in progress: first frame (-1 = none), quiet frames, anything unexpected in it. */
+  strikeSince: number;
+  strikeQuiet: number;
+  strikeForeign: boolean;
+  /** Frame for which `clutter` was last worked out, and the answer (see `cluttered`). */
+  clutterSeq: number;
+  clutter: boolean;
 }
 
 interface ConsumedStrike {
@@ -341,6 +434,10 @@ interface Evaluation {
   /** Loudest matched partial that rose, and loudest among the low ones (1–2; 1–4 in the deep bass). */
   freshDb: number;
   lowDb: number;
+  /** Loudest of the low partials found, risen or not, and of the first six. */
+  lowPresentDb: number;
+  /** Level of each partial found (index k-1; -Infinity where none). */
+  db: Float32Array;
 }
 
 export class NoteDetector {
@@ -371,17 +468,15 @@ export class NoteDetector {
   private tuneWeight = 0;
   private tuneCount = 0;
 
-  private armed: ArmedNote[] = [];
+  private rounds: Round[] = [];
+  /** The round being stepped (methods below read the armed notes and strike state from it). */
+  private round: Round = { armed: [], strikeSince: -1, strikeQuiet: 0, strikeForeign: false, clutterSeq: -1, clutter: false };
   private roundDone = true;
   private pendingHits: number[] = [];
   private pendingComplete = false;
   /** Strikes that earlier rounds have used (recent ones only). */
   private consumed: ConsumedStrike[] = [];
-  private readonly ev: Evaluation = { present: 0, fresh: 0, f1: 0, f1Db: -Infinity, f1Rise: 0, freshDb: -Infinity, lowDb: -Infinity };
-  /** The strike in progress within the current round: first frame (-1 = none), quiet frames, anything unexpected in it. */
-  private strikeSince = -1;
-  private strikeQuiet = 0;
-  private strikeForeign = false;
+  private readonly ev: Evaluation = { present: 0, fresh: 0, f1: 0, f1Db: -Infinity, f1Rise: 0, freshDb: -Infinity, lowDb: -Infinity, lowPresentDb: -Infinity, db: new Float32Array(MAX_PARTIALS) };
   private heard: number[] = [];
   private heardBefore: number[] = [];
 
@@ -478,11 +573,78 @@ export class NoteDetector {
    * Strikes already used by an earlier round do not count again.
    */
   arm(notes: number[] | null, time: number): void {
-    this.consumed = this.consumed.filter((c) => c.start > time - 1);
-    for (const a of this.armed) if (a.latched) this.consumed.push({ midi: a.midi, start: a.streakStart });
+    // Each use below bounds the age itself; the presence test looks back furthest.
+    this.consumed = this.consumed.filter((c) => c.start > time - Math.max(1, PRESENCE_RING_SECONDS));
+    for (const r of this.rounds) {
+      for (const a of r.armed) {
+        if (a.latched && !this.consumed.some((c) => c.midi === a.midi && c.start === a.streakStart)) {
+          this.consumed.push({ midi: a.midi, start: a.streakStart });
+        }
+      }
+    }
     const unique = [...new Set(notes ?? [])].filter((m) => m >= LOWEST_MIDI && m <= HIGHEST_MIDI);
-    this.armed = unique.map((midi) => ({
+    // A moved note whose partials all belong to the other notes would pass on the benefit of the
+    // doubt (see `ownEvidence`) as soon as those are struck: such a way of playing proves nothing.
+    this.rounds = this.variants(unique)
+      .map((pairs) => this.newRound(pairs))
+      .filter(
+        (r, i) =>
+          i === 0 || r.armed.every((a) => a.midi === a.expected || a.views.some((v, j) => (a.own[j] & v.usable & v.strong) !== 0)),
+      );
+    this.round = this.rounds[0] ?? { armed: [], strikeSince: -1, strikeQuiet: 0, strikeForeign: false, clutterSeq: -1, clutter: false };
+    this.roundDone = this.rounds.length === 0;
+    this.pendingHits = [];
+    this.pendingComplete = false;
+    if (this.roundDone) return;
+
+    // The player may have struck slightly before the engine armed: replay the recent frames.
+    const from = time - this.opts.lookbackSeconds;
+    const available = Math.min(this.frameCount, HISTORY_FRAMES);
+    for (let age = available - 1; age >= 0 && !this.roundDone; age--) {
+      const fr = this.frameAt(age);
+      if (fr.time >= from) this.stepRounds(fr);
+    }
+  }
+
+  /** Accept a note an octave above or below the expected one (keyboards with fewer keys; see `Round`). Takes effect at the next arm(). */
+  setOctaves(on: boolean): void {
+    this.opts.octaves = on;
+  }
+
+  setSensitivity(level: Sensitivity): void {
+    Object.assign(this.opts, SENSITIVITY[level]);
+  }
+
+  /**
+   * The ways the expected notes may be played, as [played, expected] pairs per way: as written first,
+   * then (with `octaves`) the whole step an octave down / up, then each note of a chord on its own.
+   */
+  private variants(notes: number[]): [number, number][][] {
+    if (notes.length === 0) return [];
+    const out: [number, number][][] = [notes.map((m) => [m, m])];
+    if (!this.opts.octaves) return out;
+    const seen = new Set([notes.join(',')]);
+    const add = (pairs: [number, number][]) => {
+      if (pairs.some(([m]) => m < LOWEST_MIDI || m > HIGHEST_MIDI)) return;
+      // A note moved onto another note of the step would let fewer keys pass for the whole step.
+      const key = pairs.map(([m]) => m).sort((x, y) => x - y).join(',');
+      if (new Set(pairs.map(([m]) => m)).size < pairs.length || seen.has(key)) return;
+      seen.add(key);
+      out.push(pairs);
+    };
+    for (const shift of [-12, 12]) add(notes.map((m) => [m + shift, m]));
+    if (notes.length > 1) {
+      for (let i = 0; i < notes.length; i++) {
+        for (const shift of [-12, 12]) add(notes.map((m, j) => [j === i ? m + shift : m, m]));
+      }
+    }
+    return out;
+  }
+
+  private newRound(pairs: [number, number][]): Round {
+    const armed: ArmedNote[] = pairs.map(([midi, expected]) => ({
       midi,
+      expected,
       views: this.views[midi],
       own: [],
       contested: [],
@@ -503,9 +665,19 @@ export class NoteDetector {
       vetoedUntil: -Infinity,
       latched: false,
       silent: 0,
+      presRun: 0,
+      presPeak: -Infinity,
+      presBefore: -Infinity,
+      presSeen: false,
+      presPend: [],
     }));
-    for (const a of this.armed) {
-      a.own = a.views.map((v) => this.partialsNotIn(v, this.armed.map((x) => x.midi)));
+    const round: Round = { armed, strikeSince: -1, strikeQuiet: 0, strikeForeign: false, clutterSeq: -1, clutter: false };
+    this.round = round;
+    for (const a of armed) {
+      // A note moved an octave down has the note it replaces among its partials: when that one is
+      // played (as written, the step not yet complete), its sound must not vouch for the moved note.
+      const others = armed.map((x) => x.midi).concat(a.midi < a.expected ? [a.expected] : []);
+      a.own = a.views.map((v) => this.partialsNotIn(v, others));
       a.contested = a.views.map((v, i) => this.contestedFundamental(v, a.own[i]));
       a.borrowed = a.views.map((v) =>
         this.consumed
@@ -513,19 +685,19 @@ export class NoteDetector {
           .map((c) => ({ until: c.start + this.bands[v.band].staleAfter, mask: ~this.partialsNotIn(v, [c.midi]) })),
       );
     }
-    this.roundDone = this.armed.length === 0;
-    this.strikeSince = -1;
-    this.pendingHits = [];
-    this.pendingComplete = false;
-    if (this.roundDone) return;
+    return round;
+  }
 
-    // The player may have struck slightly before the engine armed: replay the recent frames.
-    const from = time - this.opts.lookbackSeconds;
-    const available = Math.min(this.frameCount, HISTORY_FRAMES);
-    for (let age = available - 1; age >= 0 && !this.roundDone; age--) {
-      const fr = this.frameAt(age);
-      if (fr.time >= from) this.stepRound(fr);
+  private stepRounds(fr: FrameRecord): void {
+    for (const round of this.rounds) {
+      this.round = round;
+      this.stepRound(fr);
+      if (this.roundDone) break;
     }
+  }
+
+  private get armed(): ArmedNote[] {
+    return this.round.armed;
   }
 
   /**
@@ -546,7 +718,7 @@ export class NoteDetector {
     this.lastEnd = end;
     for (; this.nextEnd <= end; this.nextEnd += hopIn) {
       const fr = this.analyse(samples, samples.length - (end - this.nextEnd), this.nextEnd / this.sampleRate);
-      if (!this.roundDone) this.stepRound(fr);
+      if (!this.roundDone) this.stepRounds(fr);
       if (this.frameIndex % 3 === 0) this.updateHeard(fr);
     }
 
@@ -788,6 +960,8 @@ export class NoteDetector {
     ev.f1Rise = 0;
     ev.freshDb = -Infinity;
     ev.lowDb = -Infinity;
+    ev.lowPresentDb = -Infinity;
+    ev.db.fill(-Infinity);
     const low = view.deepBass ? 4 : 2;
     let soft = false;
     for (let i = 0; i < view.lo.length; i++) {
@@ -796,6 +970,8 @@ export class NoteDetector {
       const p = this.findPeak(peaks, view.lo[i] * tune, view.hi[i] * tune);
       if (p < 0) continue;
       ev.present |= bit;
+      if (i < low && peaks.db[p] > ev.lowPresentDb) ev.lowPresentDb = peaks.db[p];
+      ev.db[i] = peaks.db[p];
       if (i === 0) {
         ev.f1 = peaks.freq[p];
         ev.f1Db = peaks.db[p];
@@ -1044,14 +1220,14 @@ export class NoteDetector {
   /* ───────────────────────── matching rounds ───────────────────────── */
 
   private stepRound(fr: FrameRecord): void {
-    const { releaseFrames, trace } = this.opts;
+    const { releaseFrames, trace, lenientSingles, struckRangeDb } = this.opts;
     const chord = this.armed.length > 1;
     // The level of whatever was struck most recently, in whichever window showed it best.
     let top = -Infinity;
     for (const b of fr.bands) if (b.top > top) top = b.top;
     let stirring = false;
     for (const a of this.armed) {
-      const lenient = chord && a.tries > 0;
+      const lenient = (chord || lenientSingles) && a.tries > 0;
       let struck = 0;
       let doubt = true;
       let blocked = false;
@@ -1099,7 +1275,7 @@ export class NoteDetector {
         }
         // What a strike sets ringing in other strings and in the room can rise too, tens of dB down.
         const seen = ev.lowDb > -Infinity ? ev.lowDb : ev.freshDb;
-        if (seen < top - (lenient ? LENIENT_RANGE_DB : STRUCK_RANGE_DB)) continue;
+        if (seen < top - (lenient ? Math.max(LENIENT_RANGE_DB, struckRangeDb) : struckRangeDb)) continue;
         const proof = lenient && this.hasFundamental(view, risen, false) ? 2 : this.ownEvidence(view, this.ownNow(a, i, fr, ev), risen, ev.present);
         if (!proof) continue;
         // A short window cannot resolve the partials of a deep bass key, so it cannot object to one
@@ -1152,13 +1328,135 @@ export class NoteDetector {
       } else {
         a.streak = 0;
       }
+      if (!a.latched && this.opts.presence && this.presentAnew(a, fr)) this.latch(a, fr, false);
       trace?.({ time: fr.time, midi: a.midi, present, fresh, struck: struck > 0, vetoed, blocked, streak: a.streak, latched: a.latched });
     }
-    if (chord) this.followStrike(fr, stirring, top);
+    if (chord || lenientSingles) this.followStrike(fr, stirring, top);
     if (this.armed.every((a) => a.latched && a.silent === 0 && !this.awaitsItsTurn(a, fr))) {
       this.roundDone = true;
       this.pendingComplete = true;
     }
+  }
+
+  /** The presence test (see `DetectorOptions.presence`); call once per frame while the note is not latched. */
+  private presentAnew(a: ArmedNote, fr: FrameRecord): boolean {
+    const { presenceRiseDb, presenceRangeDb, presenceFrames } = this.opts;
+    const view = a.views[0];
+    const ev = this.evaluate(view, fr);
+    // Partials that keys struck for the last few rounds also have may still ring from those strikes.
+    let own = a.own[0] & view.usable & view.strong;
+    for (const c of this.consumed) {
+      if (c.midi === a.midi || fr.time - c.start >= PRESENCE_RING_SECONDS) continue;
+      for (let k = 0; k < view.lo.length; k++) {
+        if (own & (1 << k) && this.partialNumber(Math.sqrt(view.lo[k] * view.hi[k]), c.midi, 1, 8) > 0) own &= ~(1 << k);
+      }
+    }
+    // Its level, from the partials only this key has: the fundamental, or for bass keys (whose low
+    // partials small loudspeakers and microphones lose) the strongest of its first six.
+    let level = own & ev.present & 1 ? ev.db[0] : -Infinity;
+    if (view.f0 < PRESENCE_BASS_HZ) for (let k = 1; k < 6; k++) if (own & ev.present & (1 << k)) level = Math.max(level, ev.db[k]);
+    const pattern = !(ev.present & 1) && this.hasPattern(view, ev.present) && popcount(own & ev.present) >= 2;
+    // The same key struck for an earlier round still rings: only the strike test can tell a new strike.
+    const recent = this.consumed.some((c) => c.midi === a.midi && fr.time - c.start < PRESENCE_HOLDOFF_SECONDS);
+    const loudest = this.loudest(fr, view.band);
+    let on =
+      // A key whose fundamental another expected note has is left to the strike test.
+      (own & 1) !== 0 &&
+      !recent &&
+      fr.time > this.blockedUntil(view) &&
+      fr.time > a.vetoedUntil &&
+      (this.hasFundamental(view, ev.present, true) || pattern) &&
+      (!(ev.present & 1) || Math.abs(cents(ev.f1 / (view.f0 * ratioOf(this.tuning)))) <= PRESENCE_CENTS) &&
+      level >= loudest - presenceRangeDb &&
+      !this.cluttered(fr) &&
+      !this.lowerSounding(view, fr, level);
+    // A run starts with a strike: something rose sharply just now (a resonance that builds up slowly does not).
+    if (on && a.presRun === 0) {
+      let risen = -Infinity;
+      for (const b of fr.bands) risen = Math.max(risen, b.top);
+      on = risen >= loudest - PRESENCE_ONSET_RANGE_DB;
+    }
+    if (!on) {
+      if (a.presRun > 0) {
+        a.presBefore = Math.max(a.presBefore, a.presPeak, ...a.presPend);
+        a.presPend.length = 0;
+      }
+      a.presRun = 0;
+      a.presPend.push(level);
+      if (a.presPend.length > PRESENCE_ONSET_FRAMES) a.presBefore = Math.max(a.presBefore, a.presPend.shift()!);
+      a.presSeen = true;
+      return false;
+    }
+    if (a.presRun++ === 0) {
+      // The frames just before the run hold the build-up of the strike itself, not what came before it.
+      a.presPeak = -Infinity;
+      a.presPend.length = 0;
+    }
+    a.presPeak = Math.max(a.presPeak, level);
+    return (
+      a.presSeen &&
+      a.presRun >= presenceFrames &&
+      a.presPeak >= a.presBefore + presenceRiseDb &&
+      level >= a.presPeak - PRESENCE_SAG_DB
+    );
+  }
+
+  /**
+   * Does something loud sound that neither the expected notes nor the keys struck for the last few
+   * rounds explain? Then a note's mere presence proves little (a wrong key's partials and the
+   * resonances it excites land on all sorts of pitches): only the strike test may decide.
+   */
+  private cluttered(fr: FrameRecord): boolean {
+    const r = this.round;
+    if (r.clutterSeq === fr.seq) return r.clutter;
+    const peaks = fr.bands[1];
+    const tune = ratioOf(this.tuning);
+    const top = this.loudest(fr, 1);
+    let clutter = false;
+    for (let i = 0; i < peaks.count && !clutter; i++) {
+      const f = peaks.freq[i];
+      if (f < FOREIGN_MIN_HZ || f > FOREIGN_MAX_HZ || peaks.db[i] < top - PRESENCE_CLUTTER_DB) continue;
+      if (r.armed.some((a) => this.isPartialOf(f, a.midi, tune, 24))) continue;
+      if (this.consumed.some((c) => fr.time - c.start < PRESENCE_RING_SECONDS && this.isPartialOf(f, c.midi, tune, 24))) continue;
+      clutter = true;
+    }
+    r.clutterSeq = fr.seq;
+    r.clutter = clutter;
+    return clutter;
+  }
+
+  /** Loudest peak of the frame in a window. */
+  private loudest(fr: FrameRecord, band: number): number {
+    const peaks = fr.bands[band];
+    let top = -Infinity;
+    for (let i = 0; i < peaks.count; i++) if (peaks.db[i] > top) top = peaks.db[i];
+    return top;
+  }
+
+  /**
+   * Does a key below that has this key's fundamental among its partials sound (and no expected note
+   * explains it)? Its own fundamental may be lost to a small microphone, so its other partials
+   * between and around the target's testify as well: the fundamental alone, or two of the others.
+   */
+  private lowerSounding(view: NoteView, fr: FrameRecord, level: number): boolean {
+    const peaks = fr.bands[view.band];
+    const band = this.bands[view.band];
+    const f0 = view.f0 * ratioOf(this.tuning);
+    const maxHz = (band.bins - FLOOR_HALF_WIDTH) * band.binHz;
+    for (let d = 2; d <= 6; d++) {
+      if (f0 / d < 25) break;
+      let witnesses = 0;
+      for (let j = 1; j <= 2 * d + 1; j++) {
+        if (j % d === 0) continue;
+        const f = (f0 * j) / d;
+        if (f * ratioOf(40) > maxHz) break;
+        const p = this.findPeak(peaks, f * ratioOf(-40), f * ratioOf(40));
+        if (p < 0 || peaks.db[p] < level - PRESENCE_LOWER_RANGE_DB || this.explained(peaks.freq[p], view, band, fr.time)) continue;
+        witnesses += j === 1 ? 2 : 1;
+        if (witnesses >= 2) return true;
+      }
+    }
+    return false;
   }
 
   private latch(a: ArmedNote, fr: FrameRecord, doubt: boolean): void {
@@ -1167,33 +1465,33 @@ export class NoteDetector {
     a.silent = 0;
     a.doubt = doubt;
     a.latchedAt = fr.time;
-    this.pendingHits.push(a.midi);
+    this.pendingHits.push(a.expected);
   }
 
-  /** Progressive leniency for chords — see LENIENT_RANGE_DB. `stirring`: some armed note shows a strike in this frame. */
+  /** Progressive leniency — see LENIENT_RANGE_DB. `stirring`: some armed note shows a strike in this frame. */
   private followStrike(fr: FrameRecord, stirring: boolean, top: number): void {
     if (stirring) {
-      if (this.strikeSince < 0) {
-        this.strikeSince = fr.seq;
-        this.strikeForeign = false;
+      if (this.round.strikeSince < 0) {
+        this.round.strikeSince = fr.seq;
+        this.round.strikeForeign = false;
         for (const a of this.armed) a.objected = false;
       }
-      this.strikeQuiet = 0;
-    } else if (this.strikeSince >= 0 && ++this.strikeQuiet >= STRIKE_GAP_FRAMES) {
+      this.round.strikeQuiet = 0;
+    } else if (this.round.strikeSince >= 0 && ++this.round.strikeQuiet >= STRIKE_GAP_FRAMES) {
       // The strike is over. Whoever is still missing although the others are in gets a gentler hearing next time.
       const verified = this.armed.filter((a) => a.latched).length;
-      if (!this.strikeForeign && verified * 2 >= this.armed.length) {
+      if (!this.round.strikeForeign && (this.armed.length === 1 || verified * 2 >= this.armed.length)) {
         for (const a of this.armed) if (!a.latched && !a.objected) a.tries++;
       }
-      this.strikeSince = -1;
+      this.round.strikeSince = -1;
     }
-    if (this.strikeSince < 0 || this.strikeForeign) return;
+    if (this.round.strikeSince < 0 || this.round.strikeForeign) return;
     if (this.armed.every((a) => a.latched)) return;
     if (this.foreignTone(fr, top)) {
-      this.strikeForeign = true;
+      this.round.strikeForeign = true;
       return;
     }
-    if (fr.seq - this.strikeSince < 2) return;
+    if (fr.seq - this.round.strikeSince < 2) return;
     for (const a of this.armed) {
       if (a.latched || a.objected || !a.sounds || fr.time <= a.vetoedUntil) continue;
       // A note without partials of its own is accepted along with the notes that cover it anyway

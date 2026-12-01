@@ -890,6 +890,13 @@ button.chip:not(:disabled):hover {
   display: flex;
 }
 
+.popover__hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
 .popover__row {
   display: flex;
   flex-wrap: wrap;

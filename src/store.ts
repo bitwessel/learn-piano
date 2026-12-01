@@ -16,6 +16,8 @@ const DEFAULT_SETTINGS: Settings = {
   micEnabled: false,
   midiSound: true,
   showNoteNames: true,
+  octaveTolerance: true,
+  micSensitivity: 'normal',
 };
 
 const EMPTY_PROGRESS: SongProgress = {
@@ -59,6 +61,8 @@ function mergeSettings(base: Settings, raw: unknown): Settings {
     micEnabled: bool(raw.micEnabled, base.micEnabled),
     midiSound: bool(raw.midiSound, base.midiSound),
     showNoteNames: bool(raw.showNoteNames, base.showNoteNames),
+    octaveTolerance: bool(raw.octaveTolerance, base.octaveTolerance),
+    micSensitivity: oneOf(raw.micSensitivity, ['normal', 'high', 'very-high'], base.micSensitivity),
   };
 }
 

@@ -26,6 +26,12 @@ Requires a current Node.js LTS release.
 - **Left / Both / Right** selects the hand to practise, **Loop** repeats a range of measures.
 - `Space` starts and pauses. `→` (or the skip button) skips a step, `←` goes back one. A skipped step
   does not count as played; use it when a note is not recognised.
+- In the settings menu, **Octave higher or lower is fine** (on by default) counts a note played an octave
+  up or down as right, for keyboards with fewer keys. **Microphone sensitivity** (Normal / High / Very high)
+  makes the microphone accept notes more readily: turn it up if played notes are missed, down if wrong notes
+  are accepted. On a phone, or with a digital keyboard's own speakers, **High** usually works best. A digital
+  keyboard with a USB port is recognised exactly through a MIDI cable (Chrome/Edge on a computer or Android;
+  Safari on iPhone/iPad does not support MIDI).
 - **Sheet / Roll** switches between sheet music and falling notes. The settings menu offers a continuous
   line or a wrapped page for the sheet.
 - Progress per song (furthest point, completions, best accuracy, where you stopped) is kept in the

@@ -159,7 +159,13 @@ export interface Settings {
   micEnabled: boolean;
   midiSound: boolean; // play the built-in piano for MIDI-keyboard input
   showNoteNames: boolean;
+  /** Count a key an octave above or below the written note as correct (keyboards with fewer keys). */
+  octaveTolerance: boolean;
+  /** How readily the microphone believes it heard a note. */
+  micSensitivity: MicSensitivity;
 }
+
+export type MicSensitivity = 'normal' | 'high' | 'very-high';
 
 export interface SongProgress {
   sessions: number;

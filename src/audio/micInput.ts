@@ -3,7 +3,7 @@
  * never routed to the speakers) → NoteDetector, polled on a timer so that it
  * keeps working while rendering stalls.
  */
-import type { NoteSource, NoteSourceEvents } from '../types';
+import type { MicSensitivity, NoteSource, NoteSourceEvents } from '../types';
 import { Emitter } from '../util/emitter';
 import { getAudioContext, resumeAudio } from './context';
 import { NoteDetector } from './detector';
@@ -59,6 +59,8 @@ export class MicInput extends Emitter<NoteSourceEvents> implements NoteSource {
   private armed: number[] | null = null;
   private lastUi = -Infinity;
   private lastHeard = '';
+  private octaves = false;
+  private sensitivity: MicSensitivity = 'normal';
 
   get active(): boolean {
     return this.timer !== null;
@@ -74,6 +76,17 @@ export class MicInput extends Emitter<NoteSourceEvents> implements NoteSource {
   stop(): void {
     this.release();
     this.emit('status', { active: false, label: 'Microphone off' });
+  }
+
+  /** Count a note played an octave above or below the expected one (from the next arm() on). */
+  setOctaves(on: boolean): void {
+    this.octaves = on;
+    this.detector?.setOctaves(on);
+  }
+
+  setSensitivity(level: MicSensitivity): void {
+    this.sensitivity = level;
+    this.detector?.setSensitivity(level);
   }
 
   arm(notes: number[] | null): void {
@@ -106,7 +119,8 @@ export class MicInput extends Emitter<NoteSourceEvents> implements NoteSource {
       await resumeAudio();
 
       // The context's rate is what the analyser delivers, whatever the device records at (16 kHz headsets, 48 kHz phones …).
-      const detector = new NoteDetector(ctx.sampleRate);
+      const detector = new NoteDetector(ctx.sampleRate, { octaves: this.octaves });
+      detector.setSensitivity(this.sensitivity);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = detector.frameSize;
       analyser.smoothingTimeConstant = 0;

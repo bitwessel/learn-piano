@@ -1,15 +1,17 @@
-import type { Settings } from '../types';
+import type { MicSensitivity, Settings } from '../types';
 import { h } from './dom';
 import { icon } from './icons';
 import { segmented } from './segmented';
 
 export interface SettingsPopoverOptions {
-  settings: Pick<Settings, 'sheetLayout' | 'showNoteNames' | 'midiSound'>;
+  settings: Pick<Settings, 'sheetLayout' | 'showNoteNames' | 'midiSound' | 'octaveTolerance' | 'micSensitivity'>;
   /** Hide the layout choice for songs without notation. */
   hasSheet: boolean;
   onSheetLayout(layout: Settings['sheetLayout']): void;
   onShowNoteNames(show: boolean): void;
   onMidiSound(on: boolean): void;
+  onOctaveTolerance(on: boolean): void;
+  onMicSensitivity(level: MicSensitivity): void;
   onResetProgress(): void;
 }
 
@@ -44,6 +46,17 @@ export class SettingsPopover {
         { value: 'wrapped', label: 'Wrapped' },
       ],
       onChange: opts.onSheetLayout,
+    });
+
+    const sensitivity = segmented<MicSensitivity>({
+      label: 'Microphone sensitivity',
+      value: opts.settings.micSensitivity,
+      options: [
+        { value: 'normal', label: 'Normal', title: 'Fewest mistakes heard as right notes' },
+        { value: 'high', label: 'High', title: 'Hears chords, repeated and soft notes more readily; best for phones and digital keyboards' },
+        { value: 'very-high', label: 'Very high', title: 'Hears the most; may now and then accept a note you did not play' },
+      ],
+      onChange: opts.onMicSensitivity,
     });
 
     const toggle = (label: string, hint: string, checked: boolean, onChange: (on: boolean) => void) => {
@@ -101,6 +114,19 @@ export class SettingsPopover {
         ? h('div', { class: 'popover__field' }, h('span', { class: 'popover__label' }, 'Sheet layout'), layout.el)
         : null,
       toggle('Note names on keys', 'Show C4, D4 … on the keyboard', opts.settings.showNoteNames, opts.onShowNoteNames),
+      toggle(
+        'Octave higher or lower is fine',
+        'Count a note played an octave up or down as right — for keyboards with fewer keys',
+        opts.settings.octaveTolerance,
+        opts.onOctaveTolerance,
+      ),
+      h(
+        'div',
+        { class: 'popover__field' },
+        h('span', { class: 'popover__label' }, 'Microphone sensitivity'),
+        sensitivity.el,
+        h('small', { class: 'popover__hint' }, 'Phone or digital keyboard? Try High. Turn up if played notes are missed; down if wrong notes are accepted.'),
+      ),
       toggle('Sound for MIDI input', 'Play the built-in piano for your MIDI keyboard', opts.settings.midiSound, opts.onMidiSound),
       reset,
     );

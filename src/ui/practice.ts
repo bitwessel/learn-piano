@@ -150,6 +150,13 @@ export function mountPractice(root: HTMLElement, songId: string): Screen {
     const virtual = new KeySource('virtual');
     const midi = new MidiInput();
     const mic = new MicInput();
+    const applyOctaves = (on: boolean) => {
+      virtual.octaves = on;
+      midi.octaves = on;
+      mic.setOctaves(on);
+    };
+    applyOctaves(settings.octaveTolerance);
+    mic.setSensitivity(settings.micSensitivity);
     const session = new PracticeSession(song, {
       piano,
       sources: [virtual, midi, mic],
@@ -246,6 +253,16 @@ export function mountPractice(root: HTMLElement, songId: string): Screen {
       },
       onMidiSound(on) {
         settings = saveSettings({ midiSound: on });
+      },
+      onOctaveTolerance(on) {
+        settings = saveSettings({ octaveTolerance: on });
+        applyOctaves(on);
+        // The current step was armed under the old rule.
+        session.rearm();
+      },
+      onMicSensitivity(level) {
+        settings = saveSettings({ micSensitivity: level });
+        mic.setSensitivity(level);
       },
       onResetProgress() {
         clearProgress(song.id);

@@ -69,6 +69,24 @@ export function conditions(bank: SampleBank | null): Condition[] {
         renderer: sampleRenderer(bank),
       },
       {
+        // A digital keyboard's own small speakers into an iPhone that levels its input.
+        name: 'samples · keyboard→iPhone 48k',
+        sampleRate: 48000,
+        mic: {
+          speaker: [
+            { hz: 320, q: 1.2, gainDb: 6 },
+            { hz: 2400, q: 2, gainDb: 5 },
+          ],
+          highPassHz: 260,
+          gainDb: -6,
+          noiseDb: -56,
+          room: { rt60: 0.4, wet: 0.35 },
+          agc: { thresholdDb: -38, ratio: 6, attack: 0.003, release: 0.3 },
+          seed: 14,
+        },
+        renderer: sampleRenderer(bank),
+      },
+      {
         name: 'samples · far/quiet 44.1k',
         sampleRate: 44100,
         mic: { highPassHz: 120, gainDb: -26, noiseDb: -62, room: { rt60: 0.5, wet: 0.4 }, seed: 13 },

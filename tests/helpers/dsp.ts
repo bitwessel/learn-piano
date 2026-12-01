@@ -68,6 +68,41 @@ function biquad(x: Float32Array, b0: number, b1: number, b2: number, a0: number,
 }
 
 /** 2nd-order Butterworth high-pass — a rough model of a small phone microphone's bass roll-off. */
+/**
+ * Fast automatic level control, as phones apply to their microphones: an envelope follower
+ * (attack/release in seconds) pulls everything above `thresholdDb` down by `ratio`. It blunts the
+ * attack of each note — the jump in level that onset detection looks for.
+ */
+export function compress(x: Float32Array, sampleRate: number, thresholdDb: number, ratio: number, attack = 0.004, release = 0.25): Float32Array {
+  const a = Math.exp(-1 / (attack * sampleRate));
+  const r = Math.exp(-1 / (release * sampleRate));
+  let env = 0;
+  for (let i = 0; i < x.length; i++) {
+    const v = Math.abs(x[i]);
+    env = v > env ? a * env + (1 - a) * v : r * env + (1 - r) * v;
+    const db = 20 * Math.log10(env + 1e-9);
+    if (db > thresholdDb) x[i] *= 10 ** (((thresholdDb - db) * (1 - 1 / ratio)) / 20);
+  }
+  return x;
+}
+
+/** A small loudspeaker's resonance: a peaking boost of `gainDb` around `hz` (RBJ biquad). */
+export function peaking(x: Float32Array, sampleRate: number, hz: number, q: number, gainDb: number): Float32Array {
+  const A = 10 ** (gainDb / 40);
+  const w = (2 * Math.PI * hz) / sampleRate;
+  const alpha = Math.sin(w) / (2 * q);
+  const a0 = 1 + alpha / A;
+  const b0 = (1 + alpha * A) / a0, b1 = (-2 * Math.cos(w)) / a0, b2 = (1 - alpha * A) / a0;
+  const a1 = (-2 * Math.cos(w)) / a0, a2 = (1 - alpha / A) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) {
+    const y = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x[i]; y2 = y1; y1 = y;
+    x[i] = y;
+  }
+  return x;
+}
+
 export function highPass(x: Float32Array, sampleRate: number, cutoffHz: number): Float32Array {
   const w = (2 * Math.PI * cutoffHz) / sampleRate;
   const c = Math.cos(w);

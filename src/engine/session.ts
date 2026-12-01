@@ -481,6 +481,11 @@ export class PracticeSession extends Emitter<SessionEvents> {
     return [...new Set(this.expected.map((note) => note.midi))];
   }
 
+  /** Starts the current step's matching round again (after the matching rules changed). */
+  rearm(): void {
+    if (this.awaiting) this.arm(this.sources, this.armedNotes());
+  }
+
   private armSources(): void {
     this.armed = true;
     this.awaiting = true;
